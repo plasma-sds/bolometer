@@ -142,6 +142,19 @@ def resolve_color_limits(data, scale, vmin=None, vmax=None):
     return vmin, vmax
 
 
+def shared_color_limits(panels):
+    """Returns the common colour limits of several panels, per colour scale.
+
+    vmax is the largest value of all panels. vmin is 1e-4 * vmax on the log
+    scale and 0 on the linear one.
+
+    :param panels: iterable of arrays of plotted values, NaNs are ignored
+    :return: dict scale -> (vmin, vmax)
+    """
+    vmax = max(float(np.nanmax(data)) for data in panels)
+    return {"log": (1e-4 * vmax, vmax), "linear": (0.0, vmax)}
+
+
 def plot_diode_evolution(times, data, scale="log", vmin=None, vmax=None,
                          ax=None, cmap="inferno", cbar_label=r"$I$ [W/m²]"):
     """Plots diode signals as a pcolormesh of time (x) and diode number (y).

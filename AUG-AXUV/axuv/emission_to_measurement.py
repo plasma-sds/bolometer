@@ -5,15 +5,19 @@ Stage 3 of the AXUV synthetic signal workflow.
 
 Discovers all emission HDF5 files in a user-supplied directory, groups them
 by resolution/masking variant, and produces time-evolution plots and CSV data
-tables for all four combinations of noise and degraded responsivity:
+tables for all combinations of noise and responsivity curve (--combinations
+selects some of them):
 
   · nominal_no_noise   — nominal responsivity, no noise
   · nominal_noise      — nominal responsivity, Gaussian noise (sigma=10%, seed=0)
   · degraded_no_noise  — degraded responsivity, no noise
   · degraded_noise     — degraded responsivity, Gaussian noise (sigma=10%, seed=0)
+  · worst_no_noise     — worst estimated responsivity, no noise
+  · worst_noise        — worst estimated responsivity, Gaussian noise (sigma=10%, seed=0)
 
-The noise seed is re-applied before every noisy call so that nominal_noise and
-degraded_noise share the same noise realisation, enabling direct comparison.
+The noise seed is re-applied before every noisy call so that the noisy variants
+share the same noise realisation, enabling direct comparison. The worst variants
+need the optional data file responsivity/worst_estimation.csv.
 
 Output tree
 -----------
@@ -38,6 +42,7 @@ All responsivity curve helpers live in axuv.responsivity.
 All data-loading helpers live in axuv.io.
 """
 
+import argparse
 import json
 import os
 import re
@@ -47,7 +52,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 import numpy as np
 
-from axuv.responsivity import get_weighted_power, DETECTOR_CALIBRATION_AMPER_PER_WATT
+from axuv.responsivity import get_weighted_power, worst_sensitivity, DETECTOR_CALIBRATION_AMPER_PER_WATT
 from axuv.io import OUTPUT_DIR, open_emission_data, load_etendue, WTH_THRESHOLDS
 from axuv.plotting import (
     DEFAULT_LIMITS,
@@ -77,13 +82,45 @@ _TIME_RE = re.compile(r"^emissions_(?:refl|norefl)(?:_low|_high)res(?:_masked)?_
 # ── Processing constants ───────────────────────────────────────────────────────
 _NOISE_SEED: int = 0
 
-_COMBINATIONS: list[tuple[str, bool, bool]] = [
-    # (subfolder_name,      noise,  degraded)
-    ("nominal_no_noise", False, False),
-    ("nominal_noise", True, False),
-    ("degraded_no_noise", False, True),
-    ("degraded_noise", True, True),
+_COMBINATIONS: list[tuple[str, bool, str]] = [
+    # (subfolder_name,      noise,  curve)
+    ("nominal_no_noise", False, "nominal"),
+    ("nominal_noise", True, "nominal"),
+    ("degraded_no_noise", False, "degraded"),
+    ("degraded_noise", True, "degraded"),
+    ("worst_no_noise", False, "worst"),
+    ("worst_noise", True, "worst"),
 ]
+
+def combination_list(text):
+    """Argument type of --combinations: comma-separated names of _COMBINATIONS."""
+    known = [name for name, _, _ in _COMBINATIONS]
+    names = text.split(",")
+    unknown = [name for name in names if name not in known]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"unknown: {', '.join(unknown)} (choose from {', '.join(known)})")
+    return names
+
+
+def select_combinations(requested=None):
+    """
+    The entries of _COMBINATIONS to run. *requested* is a list of their names.
+
+    If it is None, all of them run, without the worst ones if the optional worst-case
+    responsivity table is missing. Requesting a worst one explicitly without the table
+    raises FileNotFoundError.
+    """
+    selected = [c for c in _COMBINATIONS if requested is None or c[0] in requested]
+    if any(curve == "worst" for _, _, curve in selected):
+        try:
+            worst_sensitivity(100.0)
+        except FileNotFoundError as e:
+            if requested is not None:
+                raise
+            print(f"Warning: {e} Skipping the worst combinations.")
+            selected = [c for c in selected if c[2] != "worst"]
+    return selected
+
 
 def calculate_time_evolution(
     diode_first,
@@ -91,7 +128,7 @@ def calculate_time_evolution(
     filenames,
     etendue,
     noise=False,
-    degraded=False
+    curve="nominal",
 ):
     """
     Calculates the time evolution of the synthetic AXUV diode signals.
@@ -101,8 +138,7 @@ def calculate_time_evolution(
     This is the same unit as in the AUG AXUV shotfiles.
 
     The user may add Gaussian noise with sigma=10% to simulate measurement
-    uncertainty.  Either the manufacturer-specified or the degraded spectral
-    response function can be applied.
+    uncertainty.  The responsivity curve is selected by name.
 
     Parameters
     ----------
@@ -119,8 +155,8 @@ def calculate_time_evolution(
     noise : bool
         If True, multiply each diode's signal by a fixed per-diode Gaussian
         factor (mean=1, sigma=0.1) to simulate calibration uncertainty.
-    degraded : bool
-        If True, apply the degraded-diode responsivity curve.
+    curve : {"nominal", "degraded", "worst"}
+        Responsivity curve.
 
     Returns
     -------
@@ -145,7 +181,7 @@ def calculate_time_evolution(
         # then divide by the etendue (4 pi is also needed) to arrive at the line integrated brightness
         # that is contained in the AUG AXUV shotfiles
         diode_data_evolution[:, i] = (
-            get_weighted_power(diode_data, degraded=degraded) * noise_array * 4 * np.pi / (DETECTOR_CALIBRATION_AMPER_PER_WATT * etendue[diode_first:diode_last])
+            get_weighted_power(diode_data, curve=curve) * noise_array * 4 * np.pi / (DETECTOR_CALIBRATION_AMPER_PER_WATT * etendue[diode_first:diode_last])
         )
 
     return diode_data_evolution, times
@@ -157,7 +193,7 @@ def plot_time_evolution(
     filenames,
     etendue,
     noise=False,
-    degraded=False,
+    curve="nominal",
     vmin=None,
     vmax=None,
     remove_offset=False,
@@ -172,8 +208,7 @@ def plot_time_evolution(
     object, the data as a 2-D array (diodes × time), and the plotted times.
 
     The user may add Gaussian noise with sigma=10% to simulate measurement
-    uncertainty.  Either the manufacturer-specified or the degraded spectral
-    response function can be applied.
+    uncertainty.  The responsivity curve is selected by name.
 
     Optionally, the time offset is removed from the time array to start from 0.
 
@@ -192,8 +227,8 @@ def plot_time_evolution(
     noise : bool
         If True, multiply each diode's signal by a fixed per-diode Gaussian
         factor (mean=1, sigma=0.1) to simulate calibration uncertainty.
-    degraded : bool
-        If True, apply the degraded-diode responsivity curve.
+    curve : {"nominal", "degraded", "worst"}
+        Responsivity curve. Not used if `data` is given.
     vmin : float
         Lower colour-scale limit.  Defaults to vmax / 1e4 on the log scale
         and 0 on the linear scale.
@@ -220,7 +255,7 @@ def plot_time_evolution(
     Use HDFView or h5py to inspect an unfamiliar file.
     """
     if data is None:
-        diode_data_evolution, times = calculate_time_evolution(diode_first, diode_last, filenames, etendue, noise=noise, degraded=degraded)
+        diode_data_evolution, times = calculate_time_evolution(diode_first, diode_last, filenames, etendue, noise=noise, curve=curve)
     else:
         diode_data_evolution = data
 
@@ -239,15 +274,13 @@ def plot_time_evolution(
 
 
 if __name__ == "__main__":
-    import argparse
-
     # Set the standardized plotting parameters
     set_plt_rcparams(scale=FONT_SCALE)
 
     parser = argparse.ArgumentParser(
         description=(
             "Batch-process AXUV emission HDF5 files: produce time-evolution "
-            "plots and CSV data for all four noise × degraded combinations."
+            "plots and CSV data for the noise × responsivity curve combinations."
         ),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
@@ -272,6 +305,15 @@ if __name__ == "__main__":
         default=96,
         metavar="N",
         help="Last diode index to include (0-based, exclusive). Defaults to all diodes.",
+    )
+    parser.add_argument(
+        "--combinations",
+        type=combination_list,
+        default=argparse.SUPPRESS,
+        metavar="NAME[,NAME...]",
+        help="Combinations to produce, comma-separated: " + ", ".join(name for name, _, _ in _COMBINATIONS) + ". "
+        "By default all of them, without the worst ones if the data file "
+        "responsivity/worst_estimation.csv is missing.",
     )
     parser.add_argument(
         "--scale",
@@ -323,6 +365,10 @@ if __name__ == "__main__":
         help="Disable W_th vertical-line overlays; only the no-line figures are saved.",
     )
     args = parser.parse_args()
+    try:
+        combinations = select_combinations(getattr(args, "combinations", None))
+    except FileNotFoundError as e:
+        raise SystemExit(f"Error: {e}")
 
     # ── Validate input directory ───────────────────────────────────────────────
     emissions_dir = Path(args.emissions_dir).resolve()
@@ -418,12 +464,12 @@ if __name__ == "__main__":
         print(f"Variant '{variant}' — {len(files)} timestep(s)")
         print(f"  Output: {out_base}")
 
-        for subfolder, noise, degraded in _COMBINATIONS:
+        for subfolder, noise, curve in combinations:
             out_dir = out_base / subfolder
             out_dir.mkdir(parents=True, exist_ok=True)
 
-            # Re-seed before every noisy call so that nominal_noise and
-            # degraded_noise use the same noise realisation.
+            # Re-seed before every noisy call so that all noisy combinations
+            # use the same noise realisation.
             if noise:
                 np.random.seed(_NOISE_SEED)
 
@@ -435,7 +481,7 @@ if __name__ == "__main__":
                 filenames,
                 raytraced_etendue,
                 noise=noise,
-                degraded=degraded
+                curve=curve,
             )
 
             for scale in scales:

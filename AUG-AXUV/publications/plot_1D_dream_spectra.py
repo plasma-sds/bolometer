@@ -47,7 +47,7 @@ fig, ax = plt.subplots(figsize=(7, 4))
 
 ax.plot(times, eta_effs_nominal, color="k", marker="o", markersize=4, label="Nominal")
 ax.plot(times, eta_effs_degraded, color="r", ls="--", marker="o", markersize=4, label="Degraded")
-ax.plot(times, eta_effs_worst, color="b", ls="-.", marker="o", markersize=4, label="Worst estimated")
+ax.plot(times, eta_effs_worst, color="b", ls="-.", marker="o", markersize=4, label="Reduced sensitivity")
 ax.fill_between(times, eta_effs_nominal, eta_effs_worst, hatch="//", facecolor="none", alpha=0.3, edgecolor="grey")
 
 ax.axvline(2.301, linestyle="--", color="blue", linewidth=2)
@@ -99,10 +99,10 @@ for t_val, color, label, zorder in _SPECTRA:
 
 ax.set_yscale("log")
 
-# overlay degraded responsivity on right axis using energy grid from last file
-R = degraded_sensitivity_function(energies)
-ax2.plot(energies, R, color="k", linestyle="--", linewidth=2,
-         label="Degraded responsivity")
+# overlay the reduced sensitivity (worst estimation curve) on right axis using energy grid from last file
+R_worst = worst_sensitivity(energies)
+ax2.plot(energies, R_worst, color="k", linestyle="--", linewidth=2,
+         label="Reduced sensitivity")
 
 ax.set_xscale("log")
 ax.set_xlim(1, 5e3)

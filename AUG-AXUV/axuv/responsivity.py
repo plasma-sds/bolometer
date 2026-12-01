@@ -3,10 +3,13 @@ axuv.responsivity
 -----------------
 Spectral responsivity of AXUV diodes and weighted-power integration.
 
-Two responsivity curves are provided:
+Three responsivity curves are provided, selected by name in get_weighted_power:
   - Nominal  (sensitivity_function): for undamaged diodes
   - Degraded (degraded_sensitivity_function): for diodes exposed to high
     radiation doses where the responsivity above ~89.4 eV is reduced
+  - Worst    (worst_sensitivity): estimated lower limit of the responsivity.
+    Its table, responsivity/worst_estimation.csv, is optional. Using the curve
+    without it raises a FileNotFoundError.
 
 The CSV data files (data keys responsivity/axuv_sensitivity.csv,
 responsivity/degraded_sensitivity.csv, see axuv.datafiles) are loaded lazily
@@ -34,11 +37,16 @@ DETECTOR_CALIBRATION_AMPER_PER_WATT: float = 0.27
 _sensitivity: np.ndarray | None = None
 _degraded_sensitivity: np.ndarray | None = None
 _worst_estimation: np.ndarray | None = None
+# Why the optional worst-case table could not be loaded, if that happened
+_worst_error: Exception | None = None
+
+# Names of the responsivity curves accepted by get_weighted_power
+CURVES: tuple[str, ...] = ("nominal", "degraded", "worst")
 
 
 def _load_responsivity() -> None:
     """Load the responsivity CSV files into the module cache (idempotent)."""
-    global _sensitivity, _degraded_sensitivity, _worst_estimation
+    global _sensitivity, _degraded_sensitivity, _worst_estimation, _worst_error
     if _sensitivity is not None:
         return
     _sensitivity = np.genfromtxt(data_path("responsivity/axuv_sensitivity.csv"), delimiter=",")
@@ -49,8 +57,9 @@ def _load_responsivity() -> None:
         _worst_estimation = np.genfromtxt(
             data_path("responsivity/worst_estimation.csv"), delimiter=","
         )
-    except (FileNotFoundError, PlasmasdsUtilityError):
+    except (FileNotFoundError, PlasmasdsUtilityError) as e:
         _worst_estimation = None
+        _worst_error = e
 
 
 def sensitivity_function(where: np.ndarray | float) -> np.ndarray | float:
@@ -84,8 +93,16 @@ def degraded_sensitivity_function(where: np.ndarray | float) -> np.ndarray | flo
 def worst_sensitivity(where: np.ndarray | float) -> np.ndarray | float:
     """
     Worst estimated AXUV spectral responsivity [A/W] as a function of photon energy [eV].
+
+    Raises FileNotFoundError if the optional table worst_estimation.csv is not available.
     """
     _load_responsivity()
+    if _worst_estimation is None:
+        raise FileNotFoundError(
+            "The worst-case responsivity needs the data file responsivity/worst_estimation.csv, "
+            f"which could not be loaded ({_worst_error}). publications/plot_degraded_sensitivity.py "
+            "writes the table to $AXUV_OUTPUT_DIR; copy it to that data key to use it."
+        ) from _worst_error
     arr = np.atleast_1d(np.asarray(where, dtype=float))
     scalar = np.ndim(where) == 0
 
@@ -95,7 +112,7 @@ def worst_sensitivity(where: np.ndarray | float) -> np.ndarray | float:
 
 def get_weighted_power(
     diode_data: np.ndarray,
-    degraded: bool = False,
+    curve: str = "nominal",
 ) -> np.ndarray:
     """
     Integrates per-bin spectral power [W/nm] against the AXUV responsivity curve [A/(W nm)], resulting in current [A].
@@ -105,16 +122,22 @@ def get_weighted_power(
     ----------
     diode_data : ndarray of shape (num_diodes, num_energy_bins)
         Spectral power for each diode at each energy bin centre.
-    degraded : bool
-        If True, use the degraded-diode responsivity curve; otherwise nominal.
+    curve : {"nominal", "degraded", "worst"}
+        Responsivity curve. Any other value raises a ValueError.
 
     Returns
     -------
     weighted_power : ndarray of shape (num_diodes,)
         Integrated power for each diode weighted by the responsivity curve.
     """
+    if curve not in CURVES:
+        raise ValueError(f"curve must be one of {CURVES}, got {curve!r}")
     energy_bin_edges = 1239.8 / WAVELENGTH_BIN_EDGES  # nm to eV, E = hc / lambda
-    responsivity = degraded_sensitivity_function if degraded else sensitivity_function
+    responsivity = {
+        "nominal": sensitivity_function,
+        "degraded": degraded_sensitivity_function,
+        "worst": worst_sensitivity,
+    }[curve]
     weighted_power = np.zeros(diode_data.shape[0])
 
     for i in range(len(energy_bin_edges) - 1):

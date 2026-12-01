@@ -1,5 +1,8 @@
 """
 IPython Notebook for plotting AXUV signals from shotfiles
+
+If $AXUV_OUTPUT_DIR/color_limits.json exists (written by publications/plot_article_panels.py),
+its common colour limits of each shot and sector are used. Otherwise the limits are DEFAULT_LIMITS.
 """
 # %%
 import json
@@ -7,9 +10,9 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 
 from axuv_measurement.config import (
-    D16, DHT, DVC, DHC
+    D16, DHT, DVC, DHC, SHOT_CONFIG
 )
-from axuv.io import OUTPUT_DIR, WTH_THRESHOLDS as THRESHOLDS
+from axuv.io import OUTPUT_DIR, WTH_THRESHOLDS as THRESHOLDS, load_color_limits
 from axuv.plotting import (
     DEFAULT_LIMITS,
     FONT_SCALE,
@@ -34,11 +37,6 @@ PLOT_THRESHOLD_LINES = True
 # filename suffix, the default colour limits per scale are DEFAULT_LIMITS.
 PLOT_SCALES = SCALES
 _pct_str = "_".join(str(int(thr * 100)) for thr in THRESHOLDS) + "pct"
-
-SHOT_CONFIG = {
-    40673: {"starttime": 2.3276, "duration": 1.9e-3},
-    41007: {"starttime": 2.3417, "duration": 5.2e-3},
-}
 
 _threshold_times_path = OUTPUT_DIR / "threshold_times.json"
 if not _threshold_times_path.exists():
@@ -163,7 +161,8 @@ horiz_camera = DHT
 vert_data, vert_time = get_AXUV_signals(shot=shotno, camera=vert_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
 horiz_data, horiz_time = get_AXUV_signals(shot=shotno, camera=horiz_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
 
-save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures)
+save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures,
+                       limits=load_color_limits(shotno, "S16"))
 
 # %%
 shotno = 40673  # S05
@@ -174,7 +173,8 @@ horiz_camera = DHC
 
 vert_data, vert_time = get_AXUV_signals(shot=shotno, camera=vert_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
 horiz_data, horiz_time = get_AXUV_signals(shot=shotno, camera=horiz_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
-save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures)
+save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures,
+                       limits=load_color_limits(shotno, "S5"))
 
 # %%
 shotno = 41007  # S16
@@ -185,7 +185,8 @@ horiz_camera = DHT
 
 vert_data, vert_time = get_AXUV_signals(shot=shotno, camera=vert_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
 horiz_data, horiz_time = get_AXUV_signals(shot=shotno, camera=horiz_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
-save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures)
+save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures,
+                       limits=load_color_limits(shotno, "S16"))
 
 # %%
 shotno = 41007  # S05
@@ -196,4 +197,5 @@ horiz_camera = DHC
 
 vert_data, vert_time = get_AXUV_signals(shot=shotno, camera=vert_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
 horiz_data, horiz_time = get_AXUV_signals(shot=shotno, camera=horiz_camera, tbeg=starttime, tend=endtime, gaussian_sigma=10)
-save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures)
+save_two_camera_plots(shotno, vert_data, vert_time, horiz_data, horiz_time, OUTPUT_DIR, save=save_figures,
+                       limits=load_color_limits(shotno, "S5"))

@@ -149,7 +149,7 @@ def per_voxel_power(emissions, wavelengths, mode):
         # get_weighted_power folds each bin through the responsivity curve and
         # sums; it treats axis 0 as an independent-channel axis, so the voxel
         # axis works in place of the diode axis.
-        return get_weighted_power(emissions, degraded=True)
+        return get_weighted_power(emissions, curve="degraded")
     raise ValueError(f"Unknown mode: {mode!r}")
 
 

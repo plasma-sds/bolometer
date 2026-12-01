@@ -101,7 +101,7 @@ err_low = ax.errorbar(
     color="gray",
     label="Measured, not used",
 )
-line3, = ax.plot(x_full, worst_estimation, linestyle="-.", color="b", label="Worst estimation", zorder=20)
+line3, = ax.plot(x_full, worst_estimation, linestyle="-.", color="b", label="Reduced sensitivity", zorder=20)
 
 ax.set_xscale("log")
 ax.set_xlabel("Energy [eV]")

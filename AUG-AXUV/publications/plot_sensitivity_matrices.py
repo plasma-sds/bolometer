@@ -107,7 +107,7 @@ for wavelength_bin in [0, 230]:
     )
     plot_PFCs(ax, gc_d_lines)
     energy = 1239.8 / wavelength_centers[wavelength_bin]
-    plt.colorbar(im, ax=ax, label=r"Sensitivity [m$^2$ sr]")
+    plt.colorbar(im, ax=ax, label=r"Sensitivity [m$^3$ sr]")
     ax.set_xlabel("R [m]")
     ax.set_ylabel("Z [m]")
     ax.set_title(f"{wavelength_centers[wavelength_bin]:.2f} nm - {energy:.2f} eV")
@@ -178,7 +178,7 @@ for raytransfer_path in RAYTRANSFER_PATHS:
             plot_PFCs(ax, gc_d_lines)
             wl = wavelength_centers[j]
             energy = 1239.8 / wl
-            plt.colorbar(im, ax=ax, label=r"Sensitivity [m$^2$ sr]")
+            plt.colorbar(im, ax=ax, label=r"Sensitivity [m$^3$ sr]")
             ax.set_xlabel("R [m]")
             ax.set_ylabel("Z [m]")
             ax.set_title(f"Diode {i} - {wl:.2f} nm / {energy:.2f} eV")
@@ -212,7 +212,7 @@ for raytransfer_path in RAYTRANSFER_PATHS:
         plot_PFCs(ax, gc_d_lines)
         wl = wavelength_centers[j]
         energy = 1239.8 / wl
-        plt.colorbar(im, ax=ax, label=r"Sensitivity [m$^2$ sr]")
+        plt.colorbar(im, ax=ax, label=r"Sensitivity [m$^3$ sr]")
         ax.set_xlabel("R [m]")
         ax.set_ylabel("Z [m]")
         ax.set_title(f"Diode {diode_to_plot} - {wl:.2f} nm / {energy:.2f} eV")
