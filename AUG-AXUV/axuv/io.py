@@ -1,3 +1,4 @@
+import json
 import os
 import pickle
 from functools import cache
@@ -24,6 +25,23 @@ OUTPUT_DIR = Path(os.environ.get("AXUV_OUTPUT_DIR") or PROJECT_ROOT / "output").
 def emissions_output_dir(dataset: str) -> Path:
     """Return the Stage 2 output directory of *dataset* (e.g. '40673/P1')."""
     return OUTPUT_DIR / dataset / "emissions"
+
+
+# Common colour limits of each 4-panel figure, written by publications/plot_article_panels.py
+COLOR_LIMITS_FILE = "color_limits.json"
+
+
+def load_color_limits(shot: int, sector: str) -> dict | None:
+    """Colour limits of the figure of *shot* and *sector* ("S5" or "S16"), or None if there are none.
+
+    The dict maps a colour scale to its (vmin, vmax), as the `limits` argument of
+    save_two_camera_plots in axuv_measurement/plotting_from_shotfiles.py expects.
+    """
+    path = OUTPUT_DIR / COLOR_LIMITS_FILE
+    if not path.exists():
+        return None
+    figure = json.loads(path.read_text())["figures"].get(f"{shot}_{sector}")
+    return None if figure is None else {scale: tuple(figure[scale]) for scale in ("log", "linear")}
 
 
 # Diode and aperture geometry, one row per diode (data key, see axuv.datafiles)
