@@ -107,7 +107,24 @@ def test_load_color_limits(monkeypatch, tmp_path):
     monkeypatch.setattr(aio, "OUTPUT_DIR", tmp_path)
     assert aio.load_color_limits(40673, "S16") is None
     (tmp_path / aio.COLOR_LIMITS_FILE).write_text(
-        json.dumps({"figures": {"40673_S16": shared_color_limits([np.array([1e8])])}})
+        json.dumps({"curve": "worst", "figures": {"40673_S16": shared_color_limits([np.array([1e8])])}})
     )
     assert aio.load_color_limits(40673, "S16") == {"log": (pytest.approx(1e4), 1e8), "linear": (0.0, 1e8)}
     assert aio.load_color_limits(40673, "S5") is None
+
+
+def test_load_color_limits_reports_the_curve(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(aio, "OUTPUT_DIR", tmp_path)
+    (tmp_path / aio.COLOR_LIMITS_FILE).write_text(
+        json.dumps({"curve": "degraded", "figures": {"40673_S16": {"log": [1, 2], "linear": [0, 2]}}})
+    )
+    aio.load_color_limits(40673, "S16")
+    assert "degraded" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("content", ["not json", "{}", "[]", '{"curve": "worst", "figures": {"40673_S16": {}}}'])
+def test_invalid_color_limits_name_the_file(monkeypatch, tmp_path, content):
+    monkeypatch.setattr(aio, "OUTPUT_DIR", tmp_path)
+    (tmp_path / aio.COLOR_LIMITS_FILE).write_text(content)
+    with pytest.raises(ValueError, match=aio.COLOR_LIMITS_FILE):
+        aio.load_color_limits(40673, "S16")
