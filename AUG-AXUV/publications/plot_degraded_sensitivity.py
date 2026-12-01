@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 from axuv.datafiles import data_path
 from axuv.io import OUTPUT_DIR
 from axuv.plotting import set_plt_rcparams
-from axuv.responsivity import BLIND_RANGE_EV, degraded_sensitivity_function
+from axuv.responsivity import BLIND_RANGE_EV, DEGRADED_THRESHOLD_EV, RAMP_END_EV, degraded_sensitivity_function
 
 set_plt_rcparams()
 
@@ -35,18 +35,18 @@ x_full = np.logspace(
 # lower end of the error bar of that point
 cutoff = lower_error[0]
 # energy where the degraded line reaches the cutoff
-line_e = np.linspace(BLIND_RANGE_EV[1], degraded_min_e, 2)
+line_e = np.array([BLIND_RANGE_EV[1], RAMP_END_EV])
 cutoff_start_e = np.interp(cutoff, degraded_sensitivity_function(line_e), line_e)
 # Extra points below the lowest measured point, so that the table has the same kinks as the degraded curve
-kinks = [np.nextafter(BLIND_RANGE_EV[0], 0), *BLIND_RANGE_EV, cutoff_start_e, degraded_min_e]
+kinks = [np.nextafter(BLIND_RANGE_EV[0], 0), *BLIND_RANGE_EV, cutoff_start_e, RAMP_END_EV,
+         degraded_min_e, DEGRADED_THRESHOLD_EV]
 x_full = np.unique(np.concatenate([x_full, nominal[nominal[:, 0] < degraded_min_e, 0], kinks]))
 lower_error_interp = np.interp(x_full, degraded[:, 0], lower_error)
 
 in_measured_range = (x_full >= degraded_min_e) & (x_full <= degraded_max_e)
 combined_degraded = degraded_sensitivity_function(x_full)
 
-worst_estimation = np.minimum(combined_degraded, cutoff)
-worst_estimation[x_full < cutoff_start_e] = combined_degraded[x_full < cutoff_start_e]
+worst_estimation = np.where(x_full < cutoff_start_e, combined_degraded, cutoff)
 # In measured range, take the lower errors and interpolate in between
 worst_estimation[in_measured_range] = lower_error_interp[in_measured_range]
 
