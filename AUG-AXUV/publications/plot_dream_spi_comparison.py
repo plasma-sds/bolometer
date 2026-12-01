@@ -31,7 +31,8 @@ RUN_STYLE = {
     "withImpurities_Wcl": ("r", "--", "with W + B (W cl)"),
     "withImpurities_Wca": ("b", "-.", "with W + B (W ca)"),
 }
-ETA = (("nominal", "Nominal"), ("degraded", "Degraded"), ("worst", "Worst estimated"))
+ETA = (("nominal", "Nominal responsivity"), ("degraded", "Degraded responsivity"),
+       ("worst", "Reduced sensitivity"))
 COLUMNS = ("run", "t_rel_grid_ms", "t_rel_ms", "source_file", "source_index", "total_power_W",
            "eta_eff_nominal_A_per_W", "eta_eff_degraded_A_per_W", "eta_eff_worst_A_per_W",
            "share_W", "share_B")
@@ -91,7 +92,7 @@ def main():
                 t = [row["t_rel_ms"] for row in rows]
                 ax.plot(t, [row[f"eta_eff_{key}_A_per_W"] for row in rows],
                         color=color, ls=style, marker="o", markersize=3, label=legend)
-            ax.set_title(f"{title} responsivity")
+            ax.set_title(title)
             ax.set_xlabel(r"$t - t_\mathrm{TQ}$ (ms)")
             ax.axvline(0, color="grey", lw=1)
         axes[0].set_ylabel(r"$\eta_\text{eff}$ (A W$^{-1}$)")
