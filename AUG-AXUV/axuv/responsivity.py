@@ -37,6 +37,8 @@ DETECTOR_CALIBRATION_AMPER_PER_WATT: float = 0.27
 _sensitivity: np.ndarray | None = None
 _degraded_sensitivity: np.ndarray | None = None
 _worst_estimation: np.ndarray | None = None
+# Why the optional worst-case table could not be loaded, if that happened
+_worst_error: Exception | None = None
 
 # Names of the responsivity curves accepted by get_weighted_power
 CURVES: tuple[str, ...] = ("nominal", "degraded", "worst")
@@ -44,7 +46,7 @@ CURVES: tuple[str, ...] = ("nominal", "degraded", "worst")
 
 def _load_responsivity() -> None:
     """Load the responsivity CSV files into the module cache (idempotent)."""
-    global _sensitivity, _degraded_sensitivity, _worst_estimation
+    global _sensitivity, _degraded_sensitivity, _worst_estimation, _worst_error
     if _sensitivity is not None:
         return
     _sensitivity = np.genfromtxt(data_path("responsivity/axuv_sensitivity.csv"), delimiter=",")
@@ -55,8 +57,9 @@ def _load_responsivity() -> None:
         _worst_estimation = np.genfromtxt(
             data_path("responsivity/worst_estimation.csv"), delimiter=","
         )
-    except (FileNotFoundError, PlasmasdsUtilityError):
+    except (FileNotFoundError, PlasmasdsUtilityError) as e:
         _worst_estimation = None
+        _worst_error = e
 
 
 def sensitivity_function(where: np.ndarray | float) -> np.ndarray | float:
@@ -97,8 +100,9 @@ def worst_sensitivity(where: np.ndarray | float) -> np.ndarray | float:
     if _worst_estimation is None:
         raise FileNotFoundError(
             "The worst-case responsivity needs the data file responsivity/worst_estimation.csv, "
-            "which was not found. It is written by publications/plot_degraded_sensitivity.py."
-        )
+            f"which could not be loaded ({_worst_error}). publications/plot_degraded_sensitivity.py "
+            "writes the table to $AXUV_OUTPUT_DIR; copy it to that data key to use it."
+        ) from _worst_error
     arr = np.atleast_1d(np.asarray(where, dtype=float))
     scalar = np.ndim(where) == 0
 
