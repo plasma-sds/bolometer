@@ -42,6 +42,7 @@ All responsivity curve helpers live in axuv.responsivity.
 All data-loading helpers live in axuv.io.
 """
 
+import argparse
 import json
 import os
 import re
@@ -90,6 +91,16 @@ _COMBINATIONS: list[tuple[str, bool, str]] = [
     ("worst_no_noise", False, "worst"),
     ("worst_noise", True, "worst"),
 ]
+
+def combination_list(text):
+    """Argument type of --combinations: comma-separated names of _COMBINATIONS."""
+    known = [name for name, _, _ in _COMBINATIONS]
+    names = text.split(",")
+    unknown = [name for name in names if name not in known]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"unknown: {', '.join(unknown)} (choose from {', '.join(known)})")
+    return names
+
 
 def select_combinations(requested=None):
     """
@@ -263,8 +274,6 @@ def plot_time_evolution(
 
 
 if __name__ == "__main__":
-    import argparse
-
     # Set the standardized plotting parameters
     set_plt_rcparams(scale=FONT_SCALE)
 
@@ -299,12 +308,12 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--combinations",
-        nargs="+",
-        choices=[name for name, _, _ in _COMBINATIONS],
-        default=None,
-        metavar="NAME",
-        help="Combinations to produce, e.g. --combinations worst_no_noise. By default all of them, "
-        "without the worst ones if the data file responsivity/worst_estimation.csv is missing.",
+        type=combination_list,
+        default=argparse.SUPPRESS,
+        metavar="NAME[,NAME...]",
+        help="Combinations to produce, comma-separated: " + ", ".join(name for name, _, _ in _COMBINATIONS) + ". "
+        "By default all of them, without the worst ones if the data file "
+        "responsivity/worst_estimation.csv is missing.",
     )
     parser.add_argument(
         "--scale",
@@ -357,7 +366,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     try:
-        combinations = select_combinations(args.combinations)
+        combinations = select_combinations(getattr(args, "combinations", None))
     except FileNotFoundError as e:
         raise SystemExit(f"Error: {e}")
 
