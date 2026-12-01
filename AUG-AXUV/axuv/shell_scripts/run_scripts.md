@@ -138,4 +138,5 @@ python axuv/emission_to_measurement.py output/40673/P1/emissions --scale both
 # Linear only, with a fixed upper colour limit
 python axuv/emission_to_measurement.py output/40673/P1/emissions --scale linear --lin-vmax 5e7
 ```
+For one colour scale per 4-panel figure (synthetic and measured), use `publications/plot_article_panels.py`. It computes the limits once and passes them to Stage 3 and `plotting_from_shotfiles.py`.
 For the experimental figures, `PLOT_SCALES` in `axuv_measurement/plotting_from_shotfiles.py` selects the scales, and the `limits` argument of `save_two_camera_plots` overrides the colour limits per scale, e.g. `limits={"linear": (0, 5e7)}`.
