@@ -30,12 +30,13 @@ from axuv.datafiles import data_path
 # Photon energy [eV] of the lowest measured point of the degraded curve. Below it
 # the degraded curve is an assumption, see degraded_sensitivity_function.
 DEGRADED_THRESHOLD_EV: float = 89.4308
-# Assumed low-energy part of the degraded curve: nominal * LOW_ENERGY_FACTOR up to
-# BLIND_RANGE_EV, BLIND_RESPONSIVITY [A/W] inside it, then a line in energy to the
-# lowest measured point
+# Assumed low-energy part of the degraded curve: nominal * LOW_ENERGY_FACTOR, except
+# for BLIND_RESPONSIVITY [A/W] in BLIND_RANGE_EV and a line in energy from there
+# to RAMP_END_EV
 LOW_ENERGY_FACTOR: float = 0.9
 BLIND_RANGE_EV: tuple[float, float] = (4.0, 10.0)
 BLIND_RESPONSIVITY: float = 0.01
+RAMP_END_EV: float = 60.0
 DETECTOR_CALIBRATION_AMPER_PER_WATT: float = 0.27
 
 # Module-level cache — populated once on the first call
@@ -81,8 +82,8 @@ def degraded_sensitivity_function(where: np.ndarray | float) -> np.ndarray | flo
     Degraded AXUV spectral responsivity [A/W] as a function of photon energy [eV].
 
     From DEGRADED_THRESHOLD_EV up, the measured points are interpolated. Below it:
-    nominal * 0.9 below 4 eV, 0.01 A/W from 4 to 10 eV, and one line from there to
-    the measured value at DEGRADED_THRESHOLD_EV.  Accepts scalars, lists, or NumPy arrays.
+    nominal * 0.9, except for 0.01 A/W from 4 to 10 eV and a line from there to
+    nominal * 0.9 at 60 eV.  Accepts scalars, lists, or NumPy arrays.
     """
     _load_responsivity()
     arr = np.atleast_1d(np.asarray(where, dtype=float))
@@ -90,11 +91,12 @@ def degraded_sensitivity_function(where: np.ndarray | float) -> np.ndarray | flo
 
     measured = np.interp(arr, _degraded_sensitivity[:, 0], _degraded_sensitivity[:, 1])
     blind_start, blind_end = BLIND_RANGE_EV
-    line_end = np.interp(DEGRADED_THRESHOLD_EV, _degraded_sensitivity[:, 0], _degraded_sensitivity[:, 1])
-    line = np.interp(arr, [blind_end, DEGRADED_THRESHOLD_EV], [BLIND_RESPONSIVITY, line_end])
+    reduced_nominal = LOW_ENERGY_FACTOR * np.interp(arr, _sensitivity[:, 0], _sensitivity[:, 1])
+    ramp_end = LOW_ENERGY_FACTOR * np.interp(RAMP_END_EV, _sensitivity[:, 0], _sensitivity[:, 1])
+    ramp = np.interp(arr, [blind_end, RAMP_END_EV], [BLIND_RESPONSIVITY, ramp_end])
     result = np.select(
-        [arr < blind_start, arr < DEGRADED_THRESHOLD_EV],
-        [LOW_ENERGY_FACTOR * np.interp(arr, _sensitivity[:, 0], _sensitivity[:, 1]), line],
+        [arr < blind_start, arr < RAMP_END_EV, arr < DEGRADED_THRESHOLD_EV],
+        [reduced_nominal, ramp, reduced_nominal],
         default=measured,
     )
     return float(result[0]) if scalar else result

@@ -48,12 +48,11 @@ def test_effective_responsivity_in_physical_range():
 
 
 def test_degraded_low_energy_shape(monkeypatch):
-    """Below the lowest measured point: nominal * 0.9, a blind range, and a line ending at that point."""
+    """Below the lowest measured point: nominal * 0.9, with a blind range and a line from its end to 60 eV."""
     end = resp.DEGRADED_THRESHOLD_EV
     monkeypatch.setattr(resp, "_sensitivity", np.array([[1.0, 0.3], [2000.0, 0.3]]))
     monkeypatch.setattr(resp, "_degraded_sensitivity", np.array([[end, 0.21], [2000.0, 0.27]]))
-    energies = np.array([2.0, 3.999, 4.0, 7.0, 10.0, (10.0 + end) / 2, end, 2000.0])
-    expected = [0.27, 0.27, 0.01, 0.01, 0.01, 0.11, 0.21, 0.27]
+    energies = np.array([2.0, 3.999, 4.0, 7.0, 10.0, 35.0, 60.0, end - 1e-6, end, 2000.0])
+    expected = [0.27, 0.27, 0.01, 0.01, 0.01, 0.14, 0.27, 0.27, 0.21, 0.27]
     np.testing.assert_allclose(degraded_sensitivity_function(energies), expected)
-    assert degraded_sensitivity_function(end - 1e-6) == pytest.approx(0.21, abs=1e-6)
     assert degraded_sensitivity_function(2.0) == pytest.approx(0.27)
