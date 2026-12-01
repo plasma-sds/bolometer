@@ -10,6 +10,13 @@ import shapely.geometry as geom
 ROOTFOLDER = "/shares/departments/AUG/users/lefer/AXUV/"
 
 
+# Start [s] and length [s] of the plotted time window of each shot
+SHOT_CONFIG: dict = {
+    40673: {"starttime": 2.3276, "duration": 1.9e-3},
+    41007: {"starttime": 2.3417, "duration": 5.2e-3},
+}
+
+
 # ---------------------------------------------------------------------------
 # Signal-name generator
 # ---------------------------------------------------------------------------

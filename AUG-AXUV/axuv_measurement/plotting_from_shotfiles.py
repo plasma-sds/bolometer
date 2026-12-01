@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 
 from axuv_measurement.config import (
-    D16, DHT, DVC, DHC
+    D16, DHT, DVC, DHC, SHOT_CONFIG
 )
 from axuv.io import OUTPUT_DIR, WTH_THRESHOLDS as THRESHOLDS, load_color_limits
 from axuv.plotting import (
@@ -37,11 +37,6 @@ PLOT_THRESHOLD_LINES = True
 # filename suffix, the default colour limits per scale are DEFAULT_LIMITS.
 PLOT_SCALES = SCALES
 _pct_str = "_".join(str(int(thr * 100)) for thr in THRESHOLDS) + "pct"
-
-SHOT_CONFIG = {
-    40673: {"starttime": 2.3276, "duration": 1.9e-3},
-    41007: {"starttime": 2.3417, "duration": 5.2e-3},
-}
 
 _threshold_times_path = OUTPUT_DIR / "threshold_times.json"
 if not _threshold_times_path.exists():

@@ -36,12 +36,22 @@ def load_color_limits(shot: int, sector: str) -> dict | None:
 
     The dict maps a colour scale to its (vmin, vmax), as the `limits` argument of
     save_two_camera_plots in axuv_measurement/plotting_from_shotfiles.py expects.
+    Prints a line with the responsivity curve the limits were made for when they are used.
     """
     path = OUTPUT_DIR / COLOR_LIMITS_FILE
     if not path.exists():
         return None
-    figure = json.loads(path.read_text())["figures"].get(f"{shot}_{sector}")
-    return None if figure is None else {scale: tuple(figure[scale]) for scale in ("log", "linear")}
+    try:
+        content = json.loads(path.read_text())
+        figure = content["figures"].get(f"{shot}_{sector}")
+        limits = None if figure is None else {scale: tuple(figure[scale]) for scale in ("log", "linear")}
+        curve = content["curve"]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ValueError(f"'{path}' is not a valid colour limits file: {e!r}. Delete it or rerun "
+                         "publications/plot_article_panels.py.") from e
+    if limits is not None:
+        print(f"{shot} {sector}: colour limits from '{path}' (synthetic panels: {curve} responsivity)")
+    return limits
 
 
 # Diode and aperture geometry, one row per diode (data key, see axuv.datafiles)

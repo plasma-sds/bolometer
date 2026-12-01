@@ -18,7 +18,8 @@ copies) and $AXUV_OUTPUT_DIR/threshold_times.json. Run with:
     AXUV_OUTPUT_DIR=<new folder> python publications/plot_article_panels.py \
         --emissions-root <folder with <shot>/<P1|P45>/emissions> --curve worst
 
---limits-only writes color_limits.json and draws nothing.
+--limits-only writes color_limits.json and draws nothing. If drawing fails, color_limits.json
+is removed again, so that a later run of plotting_from_shotfiles.py does not pick it up.
 """
 
 import argparse
@@ -35,14 +36,12 @@ matplotlib.use("Agg")
 from axuv.emission_to_measurement import calculate_time_evolution
 from axuv.io import COLOR_LIMITS_FILE, OUTPUT_DIR, load_etendue
 from axuv.plotting import shared_color_limits
-from axuv.responsivity import CURVES
-from axuv_measurement.config import D16, DHC, DHT, DVC
+from axuv.responsivity import CURVES, worst_sensitivity
+from axuv_measurement.config import D16, DHC, DHT, DVC, SHOT_CONFIG
 from axuv_measurement.io import get_AXUV_signals
 
 REPO = Path(__file__).resolve().parent.parent
 VARIANT = "refl_lowres_masked"
-# Same window as SHOT_CONFIG of plotting_from_shotfiles.py: start and length [s]
-SHOT_WINDOW = {40673: (2.3276, 1.9e-3), 41007: (2.3417, 5.2e-3)}
 # sector -> (folder of the Stage 2 data, cameras)
 SECTORS = {"S16": ("P1", (D16, DHT)), "S5": ("P45", (DVC, DHC))}
 
@@ -60,7 +59,7 @@ def synthetic_panels(shot, sector, emissions_root, curve):
 
 
 def measured_panels(shot, sector):
-    start, duration = SHOT_WINDOW[shot]
+    start, duration = SHOT_CONFIG[shot]["starttime"], SHOT_CONFIG[shot]["duration"]
     return [
         get_AXUV_signals(shot=shot, camera=camera, tbeg=start, tend=start + duration, gaussian_sigma=10)[0]
         for camera in SECTORS[sector][1]
@@ -70,7 +69,7 @@ def measured_panels(shot, sector):
 def compute_limits(emissions_root, curve):
     """Limits of every figure, and the Stage 2 folder each comes from."""
     figures, folders = {}, {}
-    for shot in SHOT_WINDOW:
+    for shot in SHOT_CONFIG:
         for sector in SECTORS:
             synthetic, folder = synthetic_panels(shot, sector, emissions_root, curve)
             measured = measured_panels(shot, sector)
@@ -94,6 +93,16 @@ def main():
     parser.add_argument("--limits-only", action="store_true", help="Write the limits, draw nothing.")
     args = parser.parse_args()
 
+    # Checked before the limits are written, as drawing would fail only afterwards
+    thresholds_path = OUTPUT_DIR / "threshold_times.json"
+    if not args.limits_only and not thresholds_path.exists():
+        raise SystemExit(f"Error: {thresholds_path} not found. Run publications/plot_time_traces.py first.")
+    if args.curve == "worst":
+        try:
+            worst_sensitivity(100.0)
+        except FileNotFoundError as e:
+            raise SystemExit(f"Error: {e}")
+
     figures, folders = compute_limits(args.emissions_root.expanduser().resolve(), args.curve)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     limits_path = OUTPUT_DIR / COLOR_LIMITS_FILE
@@ -102,13 +111,22 @@ def main():
     if args.limits_only:
         return
 
+    try:
+        draw_panels(args.curve, figures, folders)
+    except BaseException:
+        limits_path.unlink(missing_ok=True)
+        print(f"Drawing failed, removed {limits_path}")
+        raise
+
+
+def draw_panels(curve, figures, folders):
     env = dict(os.environ, AXUV_OUTPUT_DIR=str(OUTPUT_DIR), MPLBACKEND="Agg")
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(REPO), os.environ.get("PYTHONPATH")]))
     for name, folder in folders.items():
         (vmin, vmax), (lin_vmin, lin_vmax) = figures[name]["log"], figures[name]["linear"]
         subprocess.run(
             [sys.executable, str(REPO / "axuv/emission_to_measurement.py"), str(folder),
-             "--combinations", f"{args.curve}_no_noise", "--scale", "both",
+             "--combinations", f"{curve}_no_noise", "--scale", "both",
              "--vmin", repr(vmin), "--vmax", repr(vmax), "--lin-vmin", repr(lin_vmin), "--lin-vmax", repr(lin_vmax)],
             check=True, env=env,
         )
