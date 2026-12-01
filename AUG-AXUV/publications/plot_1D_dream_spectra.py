@@ -46,7 +46,7 @@ eta_effs_worst = np.array(eta_effs_worst)
 fig, ax = plt.subplots(figsize=(7, 4))
 
 ax.plot(times, eta_effs_nominal, color="k", marker="o", markersize=4, label="Nominal")
-ax.plot(times, eta_effs_degraded, color="r", ls="--", marker="o", markersize=4, label="Degraded")
+ax.plot(times, eta_effs_degraded, color="r", ls="--", marker="o", markersize=4, label="Degraded", zorder=4)
 ax.plot(times, eta_effs_worst, color="b", ls="-.", marker="o", markersize=4, label="Reduced sensitivity")
 ax.fill_between(times, eta_effs_nominal, eta_effs_worst, hatch="//", facecolor="none", alpha=0.3, edgecolor="grey")
 
