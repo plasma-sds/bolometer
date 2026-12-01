@@ -276,9 +276,9 @@ python axuv/emission_to_measurement.py output/40673/P1/emissions
 # writes $AXUV_OUTPUT_DIR/40673/P1/<variant>/<combination>/
 ```
 
-The combinations are `nominal`, `degraded` and `worst` responsivity, each as `<curve>_no_noise` and `<curve>_noise`. `--combinations worst_no_noise` selects some of them. `worst` is the estimated lower limit of the responsivity and needs the optional data file `responsivity/worst_estimation.csv`; without it a default run skips the `worst` combinations, and asking for one is an error. In Python, `get_weighted_power(data, curve="nominal" | "degraded" | "worst")` selects the curve (default: nominal).
+The combinations are `nominal`, `degraded` and `worst` responsivity, each as `<curve>_no_noise` and `<curve>_noise`. `--combinations worst_no_noise,worst_noise` selects some of them. `worst` is the estimated lower limit of the responsivity and needs the optional data file `responsivity/worst_estimation.csv`; without it a default run skips the `worst` combinations, and asking for one is an error. In Python, `get_weighted_power(data, curve="nominal" | "degraded" | "worst")` selects the curve (default: nominal).
 
-`publications/plot_article_panels.py` draws the panels of the 4-panel article figures (two synthetic, two measured) with one colour scale per figure: `vmax` is the largest value of the four panels, `vmin` is `1e-4 * vmax` (log) or 0 (linear). It writes the limits to `$AXUV_OUTPUT_DIR/color_limits.json`, which `plotting_from_shotfiles.py` uses if the file exists. Use a new `AXUV_OUTPUT_DIR` (with a copy of `threshold_times.json`) and point `--emissions-root` at the Stage 2 data:
+`publications/plot_article_panels.py` draws the panels of the 4-panel article figures (two synthetic, two measured) with one colour scale per figure: `vmax` is the largest value of the four panels, `vmin` is `1e-4 * vmax` (log) or 0 (linear). It writes the limits to `$AXUV_OUTPUT_DIR/color_limits.json`, which `plotting_from_shotfiles.py` uses, and reports, if the file exists. Use a new `AXUV_OUTPUT_DIR` (with a copy of `threshold_times.json`) and point `--emissions-root` at the Stage 2 data:
 
 ```bash
 AXUV_OUTPUT_DIR=<new folder> python publications/plot_article_panels.py --emissions-root output --curve worst
