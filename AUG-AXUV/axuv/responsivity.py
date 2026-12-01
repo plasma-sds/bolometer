@@ -106,26 +106,9 @@ def worst_sensitivity(where: np.ndarray | float) -> np.ndarray | float:
     return float(result[0]) if scalar else result
 
 
-def resolve_curve(degraded: bool = False, curve: str | None = None) -> str:
-    """
-    Name of the responsivity curve selected by *curve* or by the older *degraded* flag.
-
-    *curve* is one of CURVES. If it is None, *degraded* chooses between "degraded"
-    and "nominal". degraded=True together with any other curve is an error.
-    """
-    if curve is None:
-        return "degraded" if degraded else "nominal"
-    if curve not in CURVES:
-        raise ValueError(f"curve must be one of {CURVES}, got {curve!r}")
-    if degraded and curve != "degraded":
-        raise ValueError(f"degraded=True contradicts curve={curve!r}")
-    return curve
-
-
 def get_weighted_power(
     diode_data: np.ndarray,
-    degraded: bool = False,
-    curve: str | None = None,
+    curve: str = "nominal",
 ) -> np.ndarray:
     """
     Integrates per-bin spectral power [W/nm] against the AXUV responsivity curve [A/(W nm)], resulting in current [A].
@@ -135,23 +118,22 @@ def get_weighted_power(
     ----------
     diode_data : ndarray of shape (num_diodes, num_energy_bins)
         Spectral power for each diode at each energy bin centre.
-    degraded : bool
-        If True, use the degraded-diode responsivity curve; otherwise nominal.
-        True together with a different `curve` raises a ValueError.
-    curve : {"nominal", "degraded", "worst"}, optional
-        Responsivity curve. Defaults to the one selected by `degraded`.
+    curve : {"nominal", "degraded", "worst"}
+        Responsivity curve. Any other value raises a ValueError.
 
     Returns
     -------
     weighted_power : ndarray of shape (num_diodes,)
         Integrated power for each diode weighted by the responsivity curve.
     """
+    if curve not in CURVES:
+        raise ValueError(f"curve must be one of {CURVES}, got {curve!r}")
     energy_bin_edges = 1239.8 / WAVELENGTH_BIN_EDGES  # nm to eV, E = hc / lambda
     responsivity = {
         "nominal": sensitivity_function,
         "degraded": degraded_sensitivity_function,
         "worst": worst_sensitivity,
-    }[resolve_curve(degraded, curve)]
+    }[curve]
     weighted_power = np.zeros(diode_data.shape[0])
 
     for i in range(len(energy_bin_edges) - 1):

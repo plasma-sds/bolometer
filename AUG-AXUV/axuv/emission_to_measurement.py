@@ -117,8 +117,7 @@ def calculate_time_evolution(
     filenames,
     etendue,
     noise=False,
-    degraded=False,
-    curve=None,
+    curve="nominal",
 ):
     """
     Calculates the time evolution of the synthetic AXUV diode signals.
@@ -128,8 +127,7 @@ def calculate_time_evolution(
     This is the same unit as in the AUG AXUV shotfiles.
 
     The user may add Gaussian noise with sigma=10% to simulate measurement
-    uncertainty.  Either the manufacturer-specified or the degraded spectral
-    response function can be applied.
+    uncertainty.  The responsivity curve is selected by name.
 
     Parameters
     ----------
@@ -146,10 +144,8 @@ def calculate_time_evolution(
     noise : bool
         If True, multiply each diode's signal by a fixed per-diode Gaussian
         factor (mean=1, sigma=0.1) to simulate calibration uncertainty.
-    degraded : bool
-        If True, apply the degraded-diode responsivity curve.
-    curve : {"nominal", "degraded", "worst"}, optional
-        Responsivity curve, defaults to the one selected by `degraded`.
+    curve : {"nominal", "degraded", "worst"}
+        Responsivity curve.
 
     Returns
     -------
@@ -174,7 +170,7 @@ def calculate_time_evolution(
         # then divide by the etendue (4 pi is also needed) to arrive at the line integrated brightness
         # that is contained in the AUG AXUV shotfiles
         diode_data_evolution[:, i] = (
-            get_weighted_power(diode_data, degraded=degraded, curve=curve) * noise_array * 4 * np.pi / (DETECTOR_CALIBRATION_AMPER_PER_WATT * etendue[diode_first:diode_last])
+            get_weighted_power(diode_data, curve=curve) * noise_array * 4 * np.pi / (DETECTOR_CALIBRATION_AMPER_PER_WATT * etendue[diode_first:diode_last])
         )
 
     return diode_data_evolution, times
@@ -186,7 +182,7 @@ def plot_time_evolution(
     filenames,
     etendue,
     noise=False,
-    degraded=False,
+    curve="nominal",
     vmin=None,
     vmax=None,
     remove_offset=False,
@@ -194,7 +190,6 @@ def plot_time_evolution(
     scale="log",
     data=None,
     times=None,
-    curve=None,
 ):
     """
     Plots the time evolution of the synthetic measurement AXUV diode signals
@@ -202,8 +197,7 @@ def plot_time_evolution(
     object, the data as a 2-D array (diodes × time), and the plotted times.
 
     The user may add Gaussian noise with sigma=10% to simulate measurement
-    uncertainty.  Either the manufacturer-specified or the degraded spectral
-    response function can be applied.
+    uncertainty.  The responsivity curve is selected by name.
 
     Optionally, the time offset is removed from the time array to start from 0.
 
@@ -222,8 +216,8 @@ def plot_time_evolution(
     noise : bool
         If True, multiply each diode's signal by a fixed per-diode Gaussian
         factor (mean=1, sigma=0.1) to simulate calibration uncertainty.
-    degraded : bool
-        If True, apply the degraded-diode responsivity curve.
+    curve : {"nominal", "degraded", "worst"}
+        Responsivity curve. Not used if `data` is given.
     vmin : float
         Lower colour-scale limit.  Defaults to vmax / 1e4 on the log scale
         and 0 on the linear scale.
@@ -240,9 +234,6 @@ def plot_time_evolution(
         Precomputed output of calculate_time_evolution for the same diode
         range.  If given, the emission files are not read again, so several
         figures can show the same noise realisation.
-    curve : {"nominal", "degraded", "worst"}, optional
-        Responsivity curve, defaults to the one selected by `degraded`.
-        Not used if `data` is given.
 
     Returns
     -------
@@ -253,7 +244,7 @@ def plot_time_evolution(
     Use HDFView or h5py to inspect an unfamiliar file.
     """
     if data is None:
-        diode_data_evolution, times = calculate_time_evolution(diode_first, diode_last, filenames, etendue, noise=noise, degraded=degraded, curve=curve)
+        diode_data_evolution, times = calculate_time_evolution(diode_first, diode_last, filenames, etendue, noise=noise, curve=curve)
     else:
         diode_data_evolution = data
 

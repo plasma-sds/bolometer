@@ -32,14 +32,8 @@ def _power(n=3):
     return np.random.default_rng(1).uniform(0.5, 2.0, (n, BINS))
 
 
-@pytest.mark.parametrize("degraded, curve", [(False, "nominal"), (True, "degraded")])
-def test_curve_name_equals_old_flag(curves, degraded, curve):
-    np.testing.assert_array_equal(
-        resp.get_weighted_power(_power(), degraded=degraded), resp.get_weighted_power(_power(), curve=curve)
-    )
-    np.testing.assert_array_equal(
-        resp.get_weighted_power(_power(), degraded), resp.get_weighted_power(_power(), curve=curve)
-    )
+def test_default_is_nominal(curves):
+    np.testing.assert_array_equal(resp.get_weighted_power(_power()), resp.get_weighted_power(_power(), curve="nominal"))
 
 
 def test_worst_uses_worst_sensitivity(curves):
@@ -47,17 +41,16 @@ def test_worst_uses_worst_sensitivity(curves):
     np.testing.assert_allclose(resp.get_weighted_power(_power(), curve="worst"), 0.1 * (_power() @ widths))
 
 
-def test_explicit_degraded_agrees_with_curve(curves):
-    np.testing.assert_array_equal(
-        resp.get_weighted_power(_power(), degraded=True, curve="degraded"),
-        resp.get_weighted_power(_power(), curve="degraded"),
-    )
-
-
-@pytest.mark.parametrize("kwargs", [{"curve": "bad"}, {"degraded": True, "curve": "worst"}, {"degraded": True, "curve": "nominal"}])
-def test_invalid_choice_raises(curves, kwargs):
+@pytest.mark.parametrize("curve", ["bad", None, True, False])
+def test_invalid_curve_raises(curves, curve):
+    """Includes the positional True/False of the removed `degraded` flag."""
     with pytest.raises(ValueError, match="curve"):
-        resp.get_weighted_power(_power(), **kwargs)
+        resp.get_weighted_power(_power(), curve)
+
+
+def test_removed_degraded_flag_is_rejected(curves):
+    with pytest.raises(TypeError, match="degraded"):
+        resp.get_weighted_power(_power(), degraded=True)
 
 
 def test_missing_worst_table_raises_clear_error(no_worst):
