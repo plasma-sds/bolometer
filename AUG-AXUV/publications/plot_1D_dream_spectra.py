@@ -99,10 +99,9 @@ for t_val, color, label, zorder in _SPECTRA:
 
 ax.set_yscale("log")
 
-# overlay the reduced sensitivity (worst estimation curve) on right axis using energy grid from last file
-R_worst = worst_sensitivity(energies)
-ax2.plot(energies, R_worst, color="k", linestyle="--", linewidth=2,
-         label="Reduced sensitivity")
+# overlay the degraded responsivity on right axis using energy grid from last file
+ax2.plot(energies, degraded_sensitivity_function(energies), color="k", linestyle="--", linewidth=2,
+         label="Degraded")
 
 ax.set_xscale("log")
 ax.set_xlim(1, 5e3)
