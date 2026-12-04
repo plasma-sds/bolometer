@@ -6,7 +6,7 @@ Spectral responsivity of AXUV diodes and weighted-power integration.
 Three responsivity curves are provided, selected by name in get_weighted_power:
   - Nominal  (sensitivity_function): for undamaged diodes
   - Degraded (degraded_sensitivity_function): for diodes exposed to high
-    radiation doses where the responsivity above ~89.4 eV is reduced
+    radiation doses. Measured above ~89.4 eV, assumed below
   - Worst    (worst_sensitivity): estimated lower limit of the responsivity.
     Its table, responsivity/worst_estimation.csv, is optional. Using the curve
     without it raises a FileNotFoundError.
@@ -27,10 +27,16 @@ from plasmasds_utility import PlasmasdsUtilityError
 from axuv.cameras import WAVELENGTH_BIN_EDGES
 from axuv.datafiles import data_path
 
-# Photon energy threshold [eV] below which the nominal and degraded curves
-# are identical.  Above this value the SiO2 entrance window transmittance
-# drops for radiation-damaged diodes.
+# Photon energy [eV] of the lowest measured point of the degraded curve. Below it
+# the degraded curve is an assumption, see degraded_sensitivity_function.
 DEGRADED_THRESHOLD_EV: float = 89.4308
+# Assumed low-energy part of the degraded curve: nominal * LOW_ENERGY_FACTOR, except
+# for BLIND_RESPONSIVITY [A/W] in BLIND_RANGE_EV and a line in energy from there
+# to RAMP_END_EV
+LOW_ENERGY_FACTOR: float = 0.9
+BLIND_RANGE_EV: tuple[float, float] = (4.0, 10.0)
+BLIND_RESPONSIVITY: float = 0.01
+RAMP_END_EV: float = 60.0
 DETECTOR_CALIBRATION_AMPER_PER_WATT: float = 0.27
 
 # Module-level cache — populated once on the first call
@@ -75,17 +81,23 @@ def degraded_sensitivity_function(where: np.ndarray | float) -> np.ndarray | flo
     """
     Degraded AXUV spectral responsivity [A/W] as a function of photon energy [eV].
 
-    Below DEGRADED_THRESHOLD_EV the nominal curve is used; above it the
-    degraded curve is applied.  Accepts scalars, lists, or NumPy arrays.
+    From DEGRADED_THRESHOLD_EV up, the measured points are interpolated. Below it:
+    nominal * 0.9, except for 0.01 A/W from 4 to 10 eV and a line from there to
+    nominal * 0.9 at 60 eV.  Accepts scalars, lists, or NumPy arrays.
     """
     _load_responsivity()
     arr = np.atleast_1d(np.asarray(where, dtype=float))
     scalar = np.ndim(where) == 0
 
-    result = np.where(
-        arr < DEGRADED_THRESHOLD_EV,
-        np.interp(arr, _sensitivity[:, 0], _sensitivity[:, 1]),
-        np.interp(arr, _degraded_sensitivity[:, 0], _degraded_sensitivity[:, 1]),
+    measured = np.interp(arr, _degraded_sensitivity[:, 0], _degraded_sensitivity[:, 1])
+    blind_start, blind_end = BLIND_RANGE_EV
+    reduced_nominal = LOW_ENERGY_FACTOR * np.interp(arr, _sensitivity[:, 0], _sensitivity[:, 1])
+    ramp_end = LOW_ENERGY_FACTOR * np.interp(RAMP_END_EV, _sensitivity[:, 0], _sensitivity[:, 1])
+    ramp = np.interp(arr, [blind_end, RAMP_END_EV], [BLIND_RESPONSIVITY, ramp_end])
+    result = np.select(
+        [arr < blind_start, arr < RAMP_END_EV, arr < DEGRADED_THRESHOLD_EV],
+        [reduced_nominal, ramp, reduced_nominal],
+        default=measured,
     )
     return float(result[0]) if scalar else result
 

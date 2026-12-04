@@ -476,7 +476,7 @@
     "responsivity/axuv_sensitivity.csv": {"size": 7154, "mtime": 1791917657},
     "responsivity/degraded_errorbars.csv": {"size": 682, "mtime": 1791917657},
     "responsivity/degraded_sensitivity.csv": {"size": 350, "mtime": 1791917657},
-    "responsivity/worst_estimation.csv": {"size": 25000, "mtime": 1791917657},
+    "responsivity/worst_estimation.csv": {"size": 32150, "mtime": 1796148054},
     "traces/40673/frad-exp-40673.txt": {"size": 650, "mtime": 1791917657},
     "traces/40673/frad-jorek-40673.txt": {"size": 1202085, "mtime": 1791917657},
     "traces/40673/ip-exp-40673.txt": {"size": 37284, "mtime": 1791917657},
